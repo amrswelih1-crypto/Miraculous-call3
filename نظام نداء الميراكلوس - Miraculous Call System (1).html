@@ -1,0 +1,1909 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>نظام نداء الميراكلوس - Miraculous Call System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js" defer></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input {
+      user-select: text;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Cairo', sans-serif;
+      background: radial-gradient(circle at 50% 20%, #2d0d47 0%, #0d051a 58%, #040108 100%);
+      color: #ffffff;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    .font-holo {
+      font-family: 'Orbitron', 'Cairo', sans-serif;
+    }
+
+    .app-screen {
+      display: none;
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      min-height: 100dvh;
+    }
+
+    .app-screen.active {
+      display: flex !important;
+    }
+
+    #screen-splash {
+      display: flex;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at 50% 35%, #2a0a42 0%, #07030e 75%);
+      transition: opacity 0.25s ease;
+    }
+
+    #screen-splash.dismissed {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      display: none !important;
+    }
+
+    .holo-bg-grid {
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(rgba(232, 121, 249, 0.14) 1px, transparent 1px),
+        radial-gradient(rgba(34, 211, 238, 0.10) 1px, transparent 1px);
+      background-size: 34px 34px;
+      background-position: 0 0, 17px 17px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes spinReverse {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.88); opacity: 0.9; }
+      100% { transform: scale(1.65); opacity: 0; }
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.45); opacity: 0; }
+      70% { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .anim-spin-slow {
+      animation: spinSlow 22s linear infinite;
+      pointer-events: none;
+    }
+
+    .anim-spin-rev {
+      animation: spinReverse 15s linear infinite;
+      pointer-events: none;
+    }
+
+    .anim-pulse-ring {
+      animation: pulseRing 1.2s ease-out infinite;
+      pointer-events: none;
+    }
+
+    .anim-pop-in {
+      animation: popIn 0.35s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+    }
+
+    .glass-panel {
+      background: rgba(24, 11, 45, 0.78);
+      backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(217, 70, 239, 0.45);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(217, 70, 239, 0.14);
+    }
+
+    .btn-neon-pink {
+      background: linear-gradient(135deg, rgba(192, 38, 211, 0.48), rgba(244, 63, 94, 0.48));
+      border: 2px solid rgba(232, 121, 249, 0.88);
+      box-shadow: 0 0 22px rgba(217, 70, 239, 0.42);
+      transition: transform 0.14s ease, box-shadow 0.18s ease;
+    }
+
+    .btn-neon-pink:active {
+      transform: scale(0.97);
+      box-shadow: 0 0 32px rgba(232, 121, 249, 0.85);
+    }
+
+    .btn-neon-cyan {
+      background: linear-gradient(135deg, rgba(8, 145, 178, 0.45), rgba(79, 70, 229, 0.48));
+      border: 2px solid rgba(34, 211, 238, 0.88);
+      box-shadow: 0 0 22px rgba(34, 211, 238, 0.36);
+      transition: transform 0.14s ease, box-shadow 0.18s ease;
+    }
+
+    .btn-neon-cyan:active {
+      transform: scale(0.97);
+      box-shadow: 0 0 32px rgba(34, 211, 238, 0.85);
+    }
+
+    .sign-badge {
+      border-radius: 9999px;
+      position: relative;
+      box-shadow: 0 0 18px rgba(217, 70, 239, 0.45), inset 0 0 10px rgba(255, 255, 255, 0.25);
+      transition: transform 0.16s ease, box-shadow 0.2s ease;
+    }
+
+    .sign-badge::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      border: 1.5px solid rgba(240, 171, 252, 0.65);
+      pointer-events: none;
+    }
+
+    .carousel-stage {
+      perspective: 900px;
+    }
+
+    .carousel-track {
+      transform-style: preserve-3d;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="relative min-h-dvh flex flex-col items-center justify-between">
+  <div class="holo-bg-grid"></div>
+
+  <!-- Toast message banner -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] px-5 py-2.5 rounded-full bg-fuchsia-950/95 border border-fuchsia-400/80 text-fuchsia-100 text-xs sm:text-sm font-bold shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200 text-center max-w-[92vw]">
+    تنبيه
+  </div>
+
+  <!-- ==================== 1. SPLASH SCREEN ==================== -->
+  <section id="screen-splash" onclick="window.__dismissSplashNow && window.__dismissSplashNow()" class="flex-col items-center justify-center px-6 text-center cursor-pointer">
+    <div class="relative flex items-center justify-center w-44 h-44 mb-6 pointer-events-none">
+      <div class="absolute inset-0 rounded-full border-2 border-dashed border-fuchsia-500/65 anim-spin-slow"></div>
+      <div class="absolute inset-3 rounded-full border border-cyan-400/55 anim-spin-rev"></div>
+      <div class="w-28 h-28 rounded-full bg-gradient-to-tr from-rose-600/35 via-fuchsia-600/35 to-cyan-400/30 border border-fuchsia-300/70 flex items-center justify-center shadow-[0_0_45px_rgba(217,70,239,0.8)]">
+        <svg viewBox="0 0 100 100" class="w-20 h-20">
+          <circle cx="50" cy="50" r="42" fill="#ef232a" stroke="#fca5a5" stroke-width="2.5"/>
+          <circle cx="50" cy="50" r="9.5" fill="#18181b"/>
+          <circle cx="28" cy="30" r="7.5" fill="#18181b"/>
+          <circle cx="72" cy="30" r="7.5" fill="#18181b"/>
+          <circle cx="28" cy="70" r="7.5" fill="#18181b"/>
+          <circle cx="72" cy="70" r="7.5" fill="#18181b"/>
+        </svg>
+      </div>
+    </div>
+
+    <h1 class="font-holo text-3xl sm:text-4xl font-black tracking-[0.18em] text-transparent bg-clip-text bg-gradient-to-r from-rose-400 via-fuchsia-300 to-cyan-300 drop-shadow-[0_0_14px_rgba(217,70,239,0.75)] pointer-events-none">
+      MIRACULOUS
+    </h1>
+    <div class="mt-2 px-4 py-1 rounded-full border border-fuchsia-400/55 bg-fuchsia-500/15 pointer-events-none">
+      <span class="font-holo text-xs sm:text-sm tracking-[0.32em] text-fuchsia-100 font-bold">
+        CALL SYSTEM
+      </span>
+    </div>
+    <p class="mt-5 text-xs text-fuchsia-300/75 pointer-events-none">اضغط في أي مكان للدخول فوراً</p>
+  </section>
+
+  <!-- Immediate priority splash-dismissal script (skips straight to saved room if active) -->
+  <script>
+    (function () {
+      var hasSavedRoom = false;
+      try {
+        var saved = JSON.parse(localStorage.getItem('miraculous_active_session') || 'null');
+        if (saved && saved.roomCode && saved.roomCode.length === 5) {
+          hasSavedRoom = true;
+        }
+      } catch (_) {}
+
+      var done = false;
+      window.__dismissSplashNow = function () {
+        if (done) return;
+        done = true;
+        try {
+          if (navigator.vibrate) navigator.vibrate(25);
+        } catch (_) {}
+        var splash = document.getElementById('screen-splash');
+        if (splash) {
+          splash.classList.add('dismissed');
+          splash.style.setProperty('display', 'none', 'important');
+        }
+        if (window.__restoreSavedSessionIfAny && window.__restoreSavedSessionIfAny()) {
+          return;
+        }
+        var pick = document.getElementById('screen-pick');
+        if (pick) {
+          pick.style.setProperty('display', 'flex', 'important');
+          pick.classList.add('active');
+        }
+      };
+
+      if (hasSavedRoom) {
+        window.__dismissSplashNow();
+      } else {
+        var splashEl = document.getElementById('screen-splash');
+        if (splashEl) {
+          splashEl.addEventListener('pointerdown', window.__dismissSplashNow, { passive: true });
+          splashEl.addEventListener('touchstart', window.__dismissSplashNow, { passive: true });
+        }
+        setTimeout(window.__dismissSplashNow, 2000);
+      }
+    })();
+  </script>
+
+  <!-- ==================== 2. PICK MIRACULOUS SCREEN (19 Signs) ==================== -->
+  <section id="screen-pick" class="app-screen max-w-lg mx-auto px-4 py-6 flex-col items-center justify-between">
+    <div class="text-center mt-1">
+      <span class="inline-block font-holo text-[11px] tracking-[0.22em] text-fuchsia-300 uppercase mb-1">Miraculous Box</span>
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-white drop-shadow-[0_0_12px_rgba(217,70,239,0.65)]">
+        اختر الميراكلوس الخاص بك
+      </h2>
+      <p class="text-xs text-fuchsia-200/80 mt-1">اضغط على رمزك للانتقال إلى إعداد الفريق</p>
+    </div>
+
+    <div id="signs-grid" class="grid grid-cols-4 sm:grid-cols-5 gap-3 sm:gap-4 my-5 w-full place-items-center"></div>
+
+    <div class="pb-2 text-center">
+      <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-white/15 text-xs text-fuchsia-200/85">
+        <span class="w-2 h-2 rounded-full bg-fuchsia-400 animate-ping"></span>
+        19 معجزة متاحة للاختيار
+      </span>
+    </div>
+  </section>
+
+  <!-- ==================== 3. TEAM LOBBY SCREEN (Create / Join Team) ==================== -->
+  <section id="screen-lobby" class="app-screen max-w-md mx-auto px-5 py-7 flex-col items-center justify-center">
+    <div class="flex flex-col items-center mb-7">
+      <div class="relative flex items-center justify-center w-32 h-32 mb-3">
+        <div class="absolute inset-0 rounded-full border-2 border-fuchsia-400/50 anim-spin-slow"></div>
+        <div id="lobby-sign-preview" class="w-24 h-24 rounded-full flex items-center justify-center sign-badge"></div>
+      </div>
+      <h3 id="lobby-sign-name" class="text-xl font-extrabold text-white">الدعسوقة</h3>
+      <button id="btn-back-pick" type="button" class="mt-2 px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/20 text-xs text-fuchsia-200 font-semibold cursor-pointer">
+        تغيير رمز الميراكلوس
+      </button>
+    </div>
+
+    <div class="w-full space-y-4">
+      <button id="btn-create-team" type="button" class="w-full py-4 px-5 rounded-2xl btn-neon-pink flex items-center justify-between cursor-pointer">
+        <div class="text-right pointer-events-none">
+          <span class="block text-lg font-extrabold text-white">Create Team • إنشاء فريق</span>
+          <span class="block text-xs text-fuchsia-100/85">توليد رمز من 5 أحرف ومشاركته مع أصدقائك</span>
+        </div>
+        <span class="w-11 h-11 rounded-full bg-fuchsia-500/35 border border-fuchsia-300/70 flex items-center justify-center text-xl pointer-events-none">✦</span>
+      </button>
+
+      <button id="btn-toggle-join" type="button" class="w-full py-4 px-5 rounded-2xl btn-neon-cyan flex items-center justify-between cursor-pointer">
+        <div class="text-right pointer-events-none">
+          <span class="block text-lg font-extrabold text-white">Join Team • الانضمام لفريق</span>
+          <span class="block text-xs text-cyan-100/85">إدخال رمز الفريق المكون من 5 أحرف والانضمام لشارته</span>
+        </div>
+        <span class="w-11 h-11 rounded-full bg-cyan-500/35 border border-cyan-300/70 flex items-center justify-center text-xl pointer-events-none">◈</span>
+      </button>
+
+      <div id="join-code-panel" class="hidden glass-panel rounded-2xl p-4 space-y-3">
+        <label for="input-room-code" class="block text-xs font-bold text-cyan-300">أدخل رمز الفريق (5 أحرف/أرقام):</label>
+        <div class="flex gap-2">
+          <input id="input-room-code" type="text" maxlength="5" dir="ltr" placeholder="A7X9K"
+            class="w-full bg-black/65 border border-cyan-400/70 focus:border-cyan-200 focus:outline-none rounded-xl px-4 py-3 font-holo text-center text-lg font-bold tracking-[0.28em] text-white uppercase" />
+          <button id="btn-confirm-join" type="button" class="px-5 py-3 rounded-xl bg-cyan-400 hover:bg-cyan-300 active:scale-95 text-slate-950 font-extrabold text-sm cursor-pointer shrink-0">
+            دخول
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 4. TEAM ROOM SCREEN (3D Ring Carousel) ==================== -->
+  <section id="screen-ring" class="app-screen max-w-lg mx-auto px-3 py-3.5 flex-col items-center justify-between overflow-hidden">
+    <!-- Top bar: leave, room code, custom ringtone, + bots -->
+    <div class="w-full flex items-center justify-between gap-1.5 z-20">
+      <button id="btn-leave-room" type="button" class="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-xs font-bold text-fuchsia-100 cursor-pointer shrink-0">
+        خروج
+      </button>
+
+      <button id="btn-copy-room" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-2xl glass-panel active:scale-95 cursor-pointer min-w-0">
+        <span class="text-[11px] text-fuchsia-300 font-bold pointer-events-none hidden sm:inline">رمز الفريق:</span>
+        <span id="room-code-display" dir="ltr" class="font-holo text-sm sm:text-lg font-black tracking-[0.18em] text-cyan-300 pointer-events-none truncate">-----</span>
+        <span class="text-xs pointer-events-none">📋</span>
+      </button>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-custom-ringtone" type="button" title="اختيار نغمة رنين خاصة" class="px-2.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/65 text-xs font-bold text-cyan-100 cursor-pointer">
+          🎵 نغمة
+        </button>
+        <input id="input-custom-ringtone" type="file" accept="audio/*" class="hidden" />
+
+        <button id="btn-add-bots" type="button" class="px-2.5 py-2 rounded-xl bg-fuchsia-500/25 hover:bg-fuchsia-500/35 border border-fuchsia-400/65 text-xs font-bold text-fuchsia-100 cursor-pointer">
+          + بوتات
+        </button>
+      </div>
+    </div>
+
+    <!-- Host Badge Banner + Compact Team Roster Strip -->
+    <div class="w-full mt-2 space-y-1.5 z-20">
+      <div id="host-badge-banner" class="w-full px-3 py-1.5 rounded-xl bg-fuchsia-950/75 border border-fuchsia-400/45 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-[11px] font-bold text-amber-300 shrink-0">👑 شارة قائد الفريق:</span>
+          <div id="host-sign-mini" class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 border border-amber-300/70"></div>
+          <span id="host-sign-name" class="text-xs font-extrabold text-white truncate">جاري التحديد...</span>
+        </div>
+        <span id="host-role-tag" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 font-bold shrink-0">
+          قائد الغرفة
+        </span>
+      </div>
+
+      <!-- Compact roster showing every connected member's Miraculous sign badge -->
+      <div id="team-roster-strip" class="w-full flex items-center gap-2 overflow-x-auto no-scrollbar py-1 px-1"></div>
+    </div>
+
+    <div class="text-center my-0.5 z-20 pointer-events-none">
+      <p class="text-xs text-fuchsia-200/90 font-semibold">
+        اسحب يميناً أو يساراً للف الحلقة • <span class="text-cyan-300">ضغطة</span> للنداء • <span class="text-rose-400">ضغط مطوّل</span> لصوت
+      </p>
+    </div>
+
+    <!-- 3D Ring Stage -->
+    <div id="ring-stage" class="carousel-stage relative flex items-center justify-center w-full max-w-[420px] h-[300px] sm:h-[340px] my-auto touch-none cursor-grab active:cursor-grabbing z-10">
+      <div class="absolute bottom-6 w-64 h-20 rounded-full bg-fuchsia-600/30 blur-xl pointer-events-none"></div>
+      <div class="absolute w-[290px] h-[290px] sm:w-[330px] sm:h-[330px] rounded-full border-2 border-dashed border-fuchsia-400/45 pointer-events-none"
+           style="transform: rotateX(72deg) translateZ(-30px);"></div>
+      <div class="absolute w-[220px] h-[220px] sm:w-[250px] sm:h-[250px] rounded-full border border-cyan-400/40 pointer-events-none"
+           style="transform: rotateX(72deg) translateZ(-30px);"></div>
+
+      <!-- Current user's sign in the center -->
+      <div class="relative z-10 flex flex-col items-center justify-center pointer-events-none -translate-y-3">
+        <div class="absolute -inset-3 rounded-full border-2 border-fuchsia-400/50 anim-spin-rev"></div>
+        <div id="center-user-sign" class="w-20 h-20 sm:w-24 sm:h-24 rounded-full flex items-center justify-center sign-badge"></div>
+        <span class="mt-2 px-2.5 py-0.5 rounded-full bg-black/80 border border-fuchsia-400/50 text-[10px] font-bold text-fuchsia-200">
+          أنت
+        </span>
+      </div>
+
+      <!-- Rotating 3D teammates track -->
+      <div id="ring-track" class="carousel-track absolute inset-0 flex items-center justify-center"></div>
+    </div>
+
+    <!-- Bottom status bar + Call All button -->
+    <div class="w-full pb-2 z-20">
+      <div id="status-bar" class="w-full py-2.5 px-3.5 rounded-2xl glass-panel flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 pointer-events-none min-w-0">
+          <span id="status-dot" class="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] shrink-0"></span>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <p id="status-title" class="text-xs font-extrabold text-white truncate">جهاز النداء جاهز</p>
+              <span id="net-badge" class="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 font-bold shrink-0">
+                جاري الاتصال...
+              </span>
+            </div>
+            <p id="status-sub" class="text-[11px] text-fuchsia-200/80">أعضاء الفريق المتصلون: <span id="team-count">1</span></p>
+          </div>
+        </div>
+
+        <button id="btn-call-all" type="button" class="px-3.5 py-2 rounded-xl bg-fuchsia-500/25 hover:bg-fuchsia-500/35 active:scale-95 border border-fuchsia-400/60 text-xs font-bold text-fuchsia-100 cursor-pointer shrink-0">
+          نداء الجميع 📣
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 5-SECOND INCOMING CALL / VOICE OVERLAY ==================== -->
+  <div id="call-modal" class="hidden fixed inset-0 z-[55] bg-black/88 backdrop-blur-md flex-col items-center justify-center px-6 text-center">
+    <!-- Stationary container so the Miraculous badge stays completely steady in place -->
+    <div id="call-steady-container" class="flex flex-col items-center justify-center">
+      <div class="relative flex items-center justify-center w-52 h-52 mb-6 pointer-events-none">
+        <div class="absolute inset-0 rounded-full border-4 border-fuchsia-500 anim-pulse-ring"></div>
+        <div class="absolute inset-4 rounded-full border-2 border-cyan-400 anim-pulse-ring" style="animation-delay: 0.4s;"></div>
+
+        <svg class="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="45" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="4" />
+          <circle id="call-progress" cx="50" cy="50" r="45" fill="none" stroke="#e879f9" stroke-width="4"
+            stroke-dasharray="283" stroke-dashoffset="0" stroke-linecap="round" />
+        </svg>
+
+        <div id="caller-sign-badge" class="w-32 h-32 rounded-full flex items-center justify-center sign-badge anim-pop-in"></div>
+      </div>
+
+      <span id="call-tag" class="font-holo text-xs tracking-[0.25em] text-cyan-300 font-bold mb-1 animate-pulse pointer-events-none">
+        INCOMING MIRACULOUS CALL
+      </span>
+      <h2 id="caller-title" class="text-2xl sm:text-3xl font-black text-white mb-2 pointer-events-none">
+        نداء من الثعلب
+      </h2>
+      <p id="caller-desc" class="text-sm text-fuchsia-200/85 mb-6 pointer-events-none">
+        الهاتف يهتز... (<span id="call-seconds">5</span> ثوانٍ)
+      </p>
+    </div>
+
+    <button id="btn-close-call" type="button" class="px-7 py-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/30 text-xs font-bold text-white cursor-pointer">
+      إغلاق
+    </button>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. ALL 19 MIRACULOUS SIGNS
+    // =========================================================================
+    const MIRACULOUS_SIGNS = [
+      {
+        id: 'peacock',
+        name: 'الطاووس',
+        bg: '#4b68b8',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <path d="M50 66 L50 38 M26 56 Q34 32 50 42 Q66 32 74 56 Q62 64 50 56 Q38 64 26 56 Z" fill="#38bdf8" stroke="#bae6fd" stroke-width="2"/>
+          <circle cx="34" cy="44" r="4" fill="#0284c7"/>
+          <circle cx="50" cy="36" r="4.5" fill="#0284c7"/>
+          <circle cx="66" cy="44" r="4" fill="#0284c7"/>
+        </svg>`
+      },
+      {
+        id: 'bee',
+        name: 'النحلة',
+        bg: '#cbb33b',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <ellipse cx="50" cy="54" rx="13" ry="22" fill="#facc15"/>
+          <path d="M38 48 Q50 52 62 48 M37 56 Q50 60 63 56 M40 64 Q50 67 60 64" stroke="#713f12" stroke-width="3" fill="none"/>
+          <path d="M44 35 Q20 22 24 44 Q32 48 44 42 Z" fill="#fef08a" opacity="0.9"/>
+          <path d="M56 35 Q80 22 76 44 Q68 48 56 42 Z" fill="#fef08a" opacity="0.9"/>
+        </svg>`
+      },
+      {
+        id: 'goat',
+        name: 'الماعز',
+        bg: '#e5e7eb',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <path d="M36 68 L42 42 L56 36 L68 46 L62 56 L55 56 L50 72 Z" fill="#1f2937"/>
+          <path d="M44 38 C32 20, 56 14, 58 34" stroke="#111827" stroke-width="5" fill="none" stroke-linecap="round"/>
+        </svg>`
+      },
+      {
+        id: 'dog',
+        name: 'الكلب',
+        bg: '#f59e42',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <path d="M24 42 L44 36 L68 44 L64 56 L48 56 L42 72 L30 70 L32 52 Z" fill="#fbbf24"/>
+          <path d="M36 38 L28 56 L40 52 Z" fill="#d97706"/>
+        </svg>`
+      },
+      {
+        id: 'ladybug',
+        name: 'الدعسوقة',
+        bg: '#ef232a',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <circle cx="50" cy="50" r="34" fill="#dc2626"/>
+          <circle cx="50" cy="50" r="7.5" fill="#18181b"/>
+          <circle cx="32" cy="34" r="6" fill="#18181b"/>
+          <circle cx="68" cy="34" r="6" fill="#18181b"/>
+          <circle cx="32" cy="66" r="6" fill="#18181b"/>
+          <circle cx="68" cy="66" r="6" fill="#18181b"/>
+        </svg>`
+      },
+      {
+        id: 'fox',
+        name: 'الثعلب',
+        bg: '#f28b30',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <path d="M22 50 C22 30, 46 24, 68 38 L78 34 L72 48 C72 64, 52 72, 34 66 Z" fill="#fb923c"/>
+          <path d="M64 36 L74 20 L74 42 Z" fill="#ea580c"/>
+          <path d="M22 50 C14 48, 16 62, 28 60 Z" fill="#fff7ed"/>
+        </svg>`
+      },
+      {
+        id: 'dragon',
+        name: 'التنين',
+        bg: '#7c2529',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <path d="M52 22 C66 26, 62 42, 46 46 C32 50, 34 64, 54 68 C68 70, 66 82, 46 80" stroke="#ef4444" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <circle cx="54" cy="24" r="6" fill="#f87171"/>
+        </svg>`
+      },
+      {
+        id: 'turtle',
+        name: 'السلحفاة',
+        bg: '#59c977',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <circle cx="50" cy="50" r="28" fill="#34d399" stroke="#a7f3d0" stroke-width="2.5"/>
+          <polygon points="50,28 68,42 61,68 39,68 32,42" fill="#059669" opacity="0.75"/>
+          <line x1="50" y1="22" x2="50" y2="78" stroke="#d1fae5" stroke-width="2"/>
+          <line x1="23" y1="42" x2="77" y2="42" stroke="#d1fae5" stroke-width="2"/>
+          <line x1="27" y1="62" x2="73" y2="62" stroke="#d1fae5" stroke-width="2"/>
+        </svg>`
+      },
+      {
+        id: 'pig',
+        name: 'الخنزير',
+        bg: '#9e4784',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <ellipse cx="48" cy="54" rx="22" ry="16" fill="#f472b6"/>
+          <circle cx="72" cy="52" r="6" fill="#fbcfe8"/>
+          <path d="M26 50 C14 42, 16 62, 24 58" stroke="#f9a8d4" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+          <polygon points="54,38 62,24 66,40" fill="#ec4899"/>
+        </svg>`
+      },
+      {
+        id: 'monkey',
+        name: 'القرد',
+        bg: '#6b4938',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <circle cx="34" cy="46" r="11" fill="#c2a36b"/>
+          <circle cx="66" cy="46" r="11" fill="#c2a36b"/>
+          <circle cx="50" cy="62" r="13" fill="#c2a36b"/>
+          <circle cx="34" cy="46" r="5" fill="#6b4938"/>
+          <circle cx="66" cy="46" r="5" fill="#6b4938"/>
+          <circle cx="50" cy="62" r="6" fill="#6b4938"/>
+        </svg>`
+      },
+      {
+        id: 'cat',
+        name: 'القط الأسود',
+        bg: '#2b2d30',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <circle cx="50" cy="56" r="17" fill="#22c55e"/>
+          <ellipse cx="29" cy="36" rx="7" ry="11" transform="rotate(-20 29 36)" fill="#22c55e"/>
+          <ellipse cx="71" cy="36" rx="7" ry="11" transform="rotate(20 71 36)" fill="#22c55e"/>
+          <ellipse cx="36" cy="24" rx="5.5" ry="9" transform="rotate(-28 36 24)" fill="#22c55e"/>
+          <ellipse cx="64" cy="24" rx="5.5" ry="9" transform="rotate(28 64 24)" fill="#22c55e"/>
+        </svg>`
+      },
+      {
+        id: 'butterfly',
+        name: 'الفراشة',
+        bg: '#b936b8',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <path d="M48 48 C24 20, 14 44, 44 54 C20 62, 28 80, 48 58 Z" fill="#e879f9"/>
+          <path d="M52 48 C76 20, 86 44, 56 54 C80 62, 72 80, 52 58 Z" fill="#e879f9"/>
+          <rect x="48" y="30" width="4" height="42" rx="2" fill="#fae8ff"/>
+        </svg>`
+      },
+      {
+        id: 'rooster',
+        name: 'الديك',
+        bg: '#ea7b2c',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <path d="M30 62 C26 42, 44 30, 58 34 L70 28 L66 42 C72 52, 62 70, 42 70 Z" fill="#fbbf24"/>
+          <path d="M46 32 C44 20, 56 18, 56 30" fill="#f59e0b"/>
+          <path d="M30 56 C16 44, 18 66, 32 66" stroke="#f59e0b" stroke-width="5" fill="none" stroke-linecap="round"/>
+        </svg>`
+      },
+      {
+        id: 'horse',
+        name: 'الحصان',
+        bg: '#5c4146',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <path d="M32 72 L44 34 L62 28 L72 44 L58 52 L54 72 Z" fill="#c9969c"/>
+          <path d="M44 34 C34 38, 32 54, 38 66" stroke="#f3d5d8" stroke-width="4" fill="none" stroke-linecap="round"/>
+        </svg>`
+      },
+      {
+        id: 'ox',
+        name: 'الثور',
+        bg: '#383863',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <ellipse cx="50" cy="56" rx="18" ry="16" fill="#4f46e5"/>
+          <path d="M34 44 C20 34, 24 22, 36 28" stroke="#6366f1" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <path d="M66 44 C80 34, 76 22, 64 28" stroke="#6366f1" stroke-width="5" fill="none" stroke-linecap="round"/>
+        </svg>`
+      },
+      {
+        id: 'mouse',
+        name: 'الفأر',
+        bg: '#686a70',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <ellipse cx="50" cy="48" rx="11" ry="22" fill="#9ca3af"/>
+          <path d="M50 70 C50 84, 36 84, 40 74 C43 68, 52 72, 48 80" stroke="#d1d5db" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </svg>`
+      },
+      {
+        id: 'rabbit',
+        name: 'الأرنب',
+        bg: '#3b73b9',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <ellipse cx="41" cy="36" rx="6.5" ry="18" transform="rotate(-8 41 36)" fill="#38bdf8"/>
+          <ellipse cx="59" cy="36" rx="6.5" ry="18" transform="rotate(8 59 36)" fill="#38bdf8"/>
+          <circle cx="50" cy="64" r="14" fill="#38bdf8"/>
+        </svg>`
+      },
+      {
+        id: 'snake',
+        name: 'الأفعى',
+        bg: '#3d7a69',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <circle cx="50" cy="52" r="24" fill="none" stroke="#6ee7b7" stroke-width="4.5" stroke-dasharray="110 18"/>
+          <circle cx="50" cy="52" r="13" fill="none" stroke="#34d399" stroke-width="4" stroke-dasharray="65 14"/>
+          <circle cx="50" cy="52" r="4.5" fill="#a7f3d0"/>
+        </svg>`
+      },
+      {
+        id: 'tiger',
+        name: 'النمر',
+        bg: '#752745',
+        svg: `<svg viewBox="0 0 100 100" class="w-11 h-11">
+          <ellipse cx="50" cy="62" rx="18" ry="13" fill="#e11d48"/>
+          <circle cx="30" cy="44" r="5.5" fill="#fb7185"/>
+          <circle cx="42" cy="38" r="6" fill="#fb7185"/>
+          <circle cx="58" cy="38" r="6" fill="#fb7185"/>
+          <circle cx="70" cy="44" r="5.5" fill="#fb7185"/>
+        </svg>`
+      }
+    ];
+
+    function getSignById(id) {
+      return MIRACULOUS_SIGNS.find(s => s.id === id) || MIRACULOUS_SIGNS[0];
+    }
+
+    function applySignToBadge(el, sign) {
+      if (!el || !sign) return;
+      el.style.backgroundColor = sign.bg;
+      el.innerHTML = sign.svg;
+    }
+
+    // =========================================================================
+    // 2. AUDIO, HAPTIC & BACKGROUND KEEP-ALIVE ENGINE
+    // =========================================================================
+    class CallAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.activeOscs = [];
+        this.lastTick = 0;
+        this.customRingtoneUrl = null;
+        this.customRingtoneName = '';
+        this.customAudioEl = null;
+        this.keepAliveStarted = false;
+      }
+
+      unlock() {
+        try {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+          this.startSilentKeepAlive();
+        } catch (_) {}
+      }
+
+      // Near-inaudible 1Hz keep-alive oscillator so mobile OS keeps the tab & WebSocket alive when screen locks
+      startSilentKeepAlive() {
+        if (this.keepAliveStarted || !this.ctx) return;
+        try {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(1, this.ctx.currentTime);
+          gain.gain.setValueAtTime(0.00001, this.ctx.currentTime);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          this.keepAliveStarted = true;
+        } catch (_) {}
+      }
+
+      setCustomRingtone(file) {
+        if (!file) return;
+        if (this.customRingtoneUrl) {
+          try { URL.revokeObjectURL(this.customRingtoneUrl); } catch (_) {}
+        }
+        this.customRingtoneUrl = URL.createObjectURL(file);
+        this.customRingtoneName = file.name;
+      }
+
+      stopRing() {
+        this.activeOscs.forEach(o => {
+          try { o.stop(); o.disconnect(); } catch (_) {}
+        });
+        this.activeOscs = [];
+        if (this.customAudioEl) {
+          try {
+            this.customAudioEl.pause();
+            this.customAudioEl.currentTime = 0;
+          } catch (_) {}
+          this.customAudioEl = null;
+        }
+      }
+
+      playHapticBuzzPulse(durationSec = 0.45) {
+        try {
+          this.unlock();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(55, now);
+          osc.frequency.linearRampToValueAtTime(46, now + durationSec);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.34, now + 0.03);
+          gain.gain.setValueAtTime(0.32, now + Math.max(0.04, durationSec - 0.05));
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + durationSec + 0.02);
+          this.activeOscs.push(osc);
+        } catch (_) {}
+      }
+
+      playSelect() {
+        try {
+          this.unlock();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          [659.25, 987.77, 1318.51].forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.045);
+            gain.gain.setValueAtTime(0.001, now + idx * 0.045);
+            gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.045 + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.045 + 0.25);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.045);
+            osc.stop(now + idx * 0.045 + 0.27);
+          });
+        } catch (_) {}
+      }
+
+      playTick() {
+        try {
+          this.unlock();
+          if (!this.ctx) return;
+          const perfNow = performance.now();
+          if (perfNow - this.lastTick < 35) return;
+          this.lastTick = perfNow;
+
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(1150, now);
+          osc.frequency.exponentialRampToValueAtTime(650, now + 0.02);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.025);
+        } catch (_) {}
+      }
+
+      playSendChime() {
+        try {
+          this.unlock();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(580, now);
+          osc.frequency.exponentialRampToValueAtTime(1320, now + 0.14);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.18);
+        } catch (_) {}
+      }
+
+      playCallRing() {
+        try {
+          this.unlock();
+          this.stopRing();
+
+          if (this.customRingtoneUrl) {
+            const audio = new Audio(this.customRingtoneUrl);
+            audio.loop = true;
+            this.customAudioEl = audio;
+            audio.play().catch(() => {});
+            return;
+          }
+
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const cycles = [0, 1.6, 3.2];
+          const notes = [
+            { t: 0.00, f: 987.77, d: 0.2 },
+            { t: 0.10, f: 1318.51, d: 0.22 },
+            { t: 0.20, f: 1661.22, d: 0.24 },
+            { t: 0.30, f: 1975.53, d: 0.42 }
+          ];
+          cycles.forEach(offset => {
+            notes.forEach(n => {
+              const start = now + offset + n.t;
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(n.f, start);
+              gain.gain.setValueAtTime(0.001, start);
+              gain.gain.exponentialRampToValueAtTime(0.18, start + 0.015);
+              gain.gain.exponentialRampToValueAtTime(0.0001, start + n.d);
+              osc.connect(gain);
+              gain.connect(this.ctx.destination);
+              osc.start(start);
+              osc.stop(start + n.d + 0.02);
+              this.activeOscs.push(osc);
+            });
+          });
+        } catch (_) {}
+      }
+    }
+
+    const audioFX = new CallAudioEngine();
+
+    // =========================================================================
+    // 3. ALWAYS-ON HARDWARE VIBRATION & SCREEN WAKE LOCK
+    // =========================================================================
+    let vibrationPulseTimer = null;
+    let wakeLockSentinel = null;
+
+    function fireHardwareVibrate(pattern) {
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          return navigator.vibrate(pattern);
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    function cancelHardwareVibrate() {
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(0);
+        }
+      } catch (_) {}
+    }
+
+    async function requestScreenWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !wakeLockSentinel) {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+          wakeLockSentinel.addEventListener('release', () => {
+            wakeLockSentinel = null;
+          });
+        }
+      } catch (_) {}
+    }
+
+    function unlockHapticsAndWakeLock() {
+      audioFX.unlock();
+      requestScreenWakeLock();
+    }
+    document.addEventListener('pointerdown', unlockHapticsAndWakeLock, { passive: true });
+    document.addEventListener('touchstart', unlockHapticsAndWakeLock, { passive: true });
+
+    function startStrongRingingVibration(isVoice) {
+      stopStrongRingingVibration();
+
+      const burstPattern = isVoice
+        ? [400, 140, 400, 140, 500]
+        : [480, 160, 480, 160, 620];
+
+      const triggerSingleCycle = () => {
+        fireHardwareVibrate(burstPattern);
+        audioFX.playHapticBuzzPulse(0.45);
+        setTimeout(() => {
+          if (vibrationPulseTimer) {
+            audioFX.playHapticBuzzPulse(0.45);
+          }
+        }, 620);
+      };
+
+      triggerSingleCycle();
+      vibrationPulseTimer = setInterval(triggerSingleCycle, 1800);
+    }
+
+    function stopStrongRingingVibration() {
+      clearInterval(vibrationPulseTimer);
+      vibrationPulseTimer = null;
+      cancelHardwareVibrate();
+    }
+
+    // =========================================================================
+    // 4. EXPLICIT SCREEN NAVIGATION & TOASTS
+    // =========================================================================
+    const screenMap = {
+      pick: document.getElementById('screen-pick'),
+      lobby: document.getElementById('screen-lobby'),
+      ring: document.getElementById('screen-ring')
+    };
+
+    function showScreen(name) {
+      Object.values(screenMap).forEach(sec => {
+        if (!sec) return;
+        sec.classList.remove('active');
+        sec.style.setProperty('display', 'none', 'important');
+      });
+      const target = screenMap[name];
+      if (target) {
+        target.style.setProperty('display', 'flex', 'important');
+        target.classList.add('active');
+      }
+      if (name === 'ring') {
+        requestAnimationFrame(renderRingPositions);
+      }
+    }
+
+    let toastTimer = null;
+    function notify(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    // =========================================================================
+    // 5. PERSISTENT SESSION + DUAL-BROKER ONLINE SYNC (EMQX + HiveMQ)
+    // =========================================================================
+    const SESSION_KEY = 'miraculous_active_session';
+
+    function getOrCreatePersistentClientId() {
+      try {
+        let id = localStorage.getItem('miraculous_persistent_client_id');
+        if (!id) {
+          id = 'user-' + Math.random().toString(36).slice(2, 10);
+          localStorage.setItem('miraculous_persistent_client_id', id);
+        }
+        return id;
+      } catch (_) {
+        return 'user-' + Math.random().toString(36).slice(2, 10);
+      }
+    }
+
+    const clientId = getOrCreatePersistentClientId();
+    let selectedSign = MIRACULOUS_SIGNS.find(s => s.id === 'ladybug') || MIRACULOUS_SIGNS[0];
+    let roomCode = '';
+    let isCurrentUserHost = false;
+    let members = [];
+    let botsAdded = false;
+    let channel = null;
+    let mqttClient = null;
+    let heartbeatTimer = null;
+    let brokerIndex = 0;
+
+    const MQTT_BROKERS = [
+      'wss://broker.emqx.io:8084/mqtt',
+      'wss://broker.hivemq.com:8884/mqtt'
+    ];
+
+    function saveActiveSession() {
+      try {
+        if (roomCode && roomCode.length === 5) {
+          localStorage.setItem(SESSION_KEY, JSON.stringify({
+            roomCode,
+            signId: selectedSign.id,
+            isHost: isCurrentUserHost,
+            updatedAt: Date.now()
+          }));
+        } else {
+          localStorage.removeItem(SESSION_KEY);
+        }
+      } catch (_) {}
+    }
+
+    function clearActiveSession() {
+      try {
+        localStorage.removeItem(SESSION_KEY);
+      } catch (_) {}
+    }
+
+    function createRoomCode5() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 5; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return code;
+    }
+
+    function storageMembersKey(code) {
+      return `miraculous_room_${code}_members`;
+    }
+
+    function readStoredMembers(code) {
+      try {
+        const raw = localStorage.getItem(storageMembersKey(code));
+        return raw ? JSON.parse(raw) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function writeStoredMembers(code, list) {
+      try {
+        localStorage.setItem(storageMembersKey(code), JSON.stringify(list));
+      } catch (_) {}
+    }
+
+    function updateNetworkBadge(state) {
+      const badge = document.getElementById('net-badge');
+      if (!badge) return;
+      if (state === 'online') {
+        badge.textContent = 'متصل أونلاين 🌐';
+        badge.className = 'text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-200 font-bold shrink-0';
+      } else if (state === 'reconnecting') {
+        badge.textContent = 'إعادة الاتصال...';
+        badge.className = 'text-[10px] px-1.5 py-0.2 rounded-full bg-amber-500/20 border border-amber-400/55 text-amber-200 font-bold shrink-0';
+      } else {
+        badge.textContent = 'متصل محلياً';
+        badge.className = 'text-[10px] px-1.5 py-0.2 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-bold shrink-0';
+      }
+    }
+
+    function broadcastEvent(payload) {
+      if (!roomCode) return;
+      const msg = { ...payload, roomCode, senderId: clientId, ts: Date.now() };
+      try {
+        if (channel) channel.postMessage(msg);
+      } catch (_) {}
+      try {
+        localStorage.setItem(`miraculous_event_${roomCode}`, JSON.stringify(msg));
+      } catch (_) {}
+      try {
+        if (mqttClient && mqttClient.connected) {
+          mqttClient.publish(`miraculous/v2/room/${roomCode}`, JSON.stringify(msg), { qos: 1 });
+        }
+      } catch (_) {}
+    }
+
+    const processedEventIds = new Set();
+
+    function handleIncomingRoomMessage(msg) {
+      if (!msg || msg.roomCode !== roomCode || msg.senderId === clientId) return;
+
+      const eventFingerprint = `${msg.type}_${msg.senderId}_${msg.ts || ''}`;
+      if (msg.ts && processedEventIds.has(eventFingerprint)) return;
+      if (msg.ts) {
+        processedEventIds.add(eventFingerprint);
+        if (processedEventIds.size > 120) {
+          const first = processedEventIds.values().next().value;
+          processedEventIds.delete(first);
+        }
+      }
+
+      if (msg.type === 'join') {
+        const wasNew = !members.some(m => m.id === msg.member?.id);
+        upsertMember(msg.member);
+        if (wasNew && msg.member) {
+          const joinedSign = getSignById(msg.member.signId);
+          fireHardwareVibrate([90, 60, 90]);
+          notify(`انضم ${joinedSign.name} إلى الفريق!`);
+        }
+        const me = members.find(m => m.id === clientId);
+        if (me) {
+          broadcastEvent({ type: 'presence', member: me });
+        }
+      } else if (msg.type === 'presence') {
+        upsertMember(msg.member);
+      } else if (msg.type === 'leave') {
+        members = members.filter(m => m.id !== msg.memberId);
+        writeStoredMembers(roomCode, members.filter(x => !x.isBot));
+        refreshRing();
+      } else if (msg.type === 'call') {
+        if (msg.targetId === clientId || msg.targetId === 'ALL') {
+          showCallAlert({ kind: 'call', fromSignId: msg.fromSignId });
+        }
+      } else if (msg.type === 'voice') {
+        if (msg.targetId === clientId || msg.targetId === 'ALL') {
+          showCallAlert({
+            kind: 'voice',
+            fromSignId: msg.fromSignId,
+            audioBase64: msg.audioBase64
+          });
+        }
+      }
+    }
+
+    function upsertMember(m) {
+      if (!m || !m.id) return;
+      const idx = members.findIndex(x => x.id === m.id);
+      if (idx >= 0) {
+        members[idx] = { ...members[idx], ...m, lastSeen: Date.now() };
+      } else {
+        members.push({ ...m, lastSeen: Date.now() });
+      }
+      writeStoredMembers(roomCode, members.filter(x => !x.isBot));
+      refreshRing();
+    }
+
+    function teardownRoomSync() {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+      if (channel) {
+        try { channel.close(); } catch (_) {}
+        channel = null;
+      }
+      if (mqttClient) {
+        try { mqttClient.end(true); } catch (_) {}
+        mqttClient = null;
+      }
+      updateNetworkBadge('local');
+    }
+
+    function connectMqttBroker(code, idx = 0) {
+      if (!code || typeof window.mqtt === 'undefined' || !window.mqtt.connect) {
+        setTimeout(() => {
+          if (roomCode === code && (!mqttClient || !mqttClient.connected)) {
+            connectMqttBroker(code, idx);
+          }
+        }, 1200);
+        return;
+      }
+
+      if (mqttClient) {
+        try { mqttClient.end(true); } catch (_) {}
+        mqttClient = null;
+      }
+
+      brokerIndex = idx % MQTT_BROKERS.length;
+      const brokerUrl = MQTT_BROKERS[brokerIndex];
+      updateNetworkBadge('reconnecting');
+
+      try {
+        mqttClient = window.mqtt.connect(brokerUrl, {
+          clientId: `mira_${clientId}_${Math.random().toString(16).slice(2, 6)}`,
+          clean: true,
+          keepalive: 20,
+          connectTimeout: 5500,
+          reconnectPeriod: 2500
+        });
+
+        mqttClient.on('connect', () => {
+          if (roomCode !== code) return;
+          updateNetworkBadge('online');
+          mqttClient.subscribe(`miraculous/v2/room/${code}`, { qos: 1 }, (err) => {
+            if (!err) {
+              const me = members.find(m => m.id === clientId);
+              if (me) broadcastEvent({ type: 'join', member: me });
+            }
+          });
+        });
+
+        mqttClient.on('message', (_topic, payload) => {
+          try {
+            const data = JSON.parse(payload.toString());
+            handleIncomingRoomMessage(data);
+          } catch (_) {}
+        });
+
+        mqttClient.on('offline', () => {
+          if (roomCode === code) updateNetworkBadge('reconnecting');
+        });
+
+        mqttClient.on('error', () => {
+          if (roomCode === code) {
+            connectMqttBroker(code, brokerIndex + 1);
+          }
+        });
+      } catch (_) {
+        updateNetworkBadge('local');
+      }
+    }
+
+    function setupRoomSync(code) {
+      teardownRoomSync();
+
+      try {
+        if ('BroadcastChannel' in window) {
+          channel = new BroadcastChannel(`miraculous_call_${code}`);
+          channel.onmessage = (ev) => handleIncomingRoomMessage(ev.data);
+        }
+      } catch (_) {}
+
+      connectMqttBroker(code, 0);
+
+      heartbeatTimer = setInterval(() => {
+        if (!roomCode) return;
+        const me = members.find(m => m.id === clientId);
+        if (me) broadcastEvent({ type: 'presence', member: me });
+        if (mqttClient && !mqttClient.connected) {
+          try { mqttClient.reconnect(); } catch (_) {}
+        }
+      }, 3500);
+    }
+
+    // Re-acquire wake lock and immediately sync room presence when waking from phone sleep/lock
+    function handleDeviceWakeOrResume() {
+      requestScreenWakeLock();
+      audioFX.unlock();
+      if (!roomCode) return;
+
+      const me = members.find(m => m.id === clientId);
+      if (!mqttClient || !mqttClient.connected) {
+        connectMqttBroker(roomCode, brokerIndex);
+      } else if (me) {
+        broadcastEvent({ type: 'join', member: me });
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        handleDeviceWakeOrResume();
+      }
+    });
+    window.addEventListener('pageshow', handleDeviceWakeOrResume);
+    window.addEventListener('focus', handleDeviceWakeOrResume);
+
+    window.addEventListener('storage', (ev) => {
+      if (!roomCode) return;
+      if (ev.key === `miraculous_event_${roomCode}` && ev.newValue) {
+        try {
+          handleIncomingRoomMessage(JSON.parse(ev.newValue));
+        } catch (_) {}
+      }
+    });
+
+    function enterRoom(code, isNew, silentRestore = false) {
+      roomCode = code.trim().toUpperCase();
+      isCurrentUserHost = Boolean(isNew);
+      botsAdded = false;
+      saveActiveSession();
+
+      document.getElementById('room-code-display').textContent = roomCode;
+      applySignToBadge(document.getElementById('center-user-sign'), selectedSign);
+
+      const me = {
+        id: clientId,
+        signId: selectedSign.id,
+        isBot: false,
+        isHost: isCurrentUserHost,
+        joinedAt: Date.now()
+      };
+      const existing = isNew ? [] : readStoredMembers(roomCode).filter(m => m.id !== clientId);
+      members = [me, ...existing];
+      writeStoredMembers(roomCode, members);
+
+      setupRoomSync(roomCode);
+      broadcastEvent({ type: 'join', member: me });
+
+      refreshRing();
+      showScreen('ring');
+      if (!silentRestore) {
+        audioFX.playSelect();
+        fireHardwareVibrate(60);
+        notify(isNew ? `تم إنشاء الفريق برمز ${roomCode}` : `تم الانضمام للفريق ${roomCode}`);
+      }
+    }
+
+    window.__restoreSavedSessionIfAny = function () {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (!raw) return false;
+        const saved = JSON.parse(raw);
+        if (saved && saved.roomCode && saved.roomCode.length === 5) {
+          selectedSign = getSignById(saved.signId || 'ladybug');
+          enterRoom(saved.roomCode, Boolean(saved.isHost), true);
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    };
+
+    // =========================================================================
+    // 6. HOST BADGE BANNER & TEAM ROSTER STRIP
+    // =========================================================================
+    function updateHostAndRosterUI() {
+      const hostMember = members.find(m => m.isHost && !m.isBot)
+        || members.find(m => !m.isBot)
+        || members[0];
+
+      const hostMini = document.getElementById('host-sign-mini');
+      const hostNameEl = document.getElementById('host-sign-name');
+      const hostRoleTag = document.getElementById('host-role-tag');
+
+      if (hostMember && hostMini && hostNameEl && hostRoleTag) {
+        const hostSign = getSignById(hostMember.signId);
+        hostMini.style.backgroundColor = hostSign.bg;
+        hostMini.innerHTML = hostSign.svg.replace('class="w-11 h-11"', 'class="w-4 h-4"');
+        hostNameEl.textContent = hostSign.name;
+        hostRoleTag.textContent = hostMember.id === clientId ? 'أنت قائد الفريق' : 'قائد الغرفة';
+      }
+
+      const rosterStrip = document.getElementById('team-roster-strip');
+      if (!rosterStrip) return;
+      rosterStrip.innerHTML = '';
+
+      members.forEach(m => {
+        const sign = getSignById(m.signId);
+        const isMe = m.id === clientId;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = `flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold shrink-0 transition-transform active:scale-95 ${
+          isMe
+            ? 'bg-fuchsia-500/25 border-fuchsia-400 text-white cursor-default'
+            : 'bg-white/10 hover:bg-white/15 border-cyan-400/55 text-cyan-100 cursor-pointer'
+        }`;
+        chip.innerHTML = `
+          <span class="w-5 h-5 rounded-full flex items-center justify-center shrink-0" style="background-color: ${sign.bg};">
+            ${sign.svg.replace('class="w-11 h-11"', 'class="w-3.5 h-3.5"')}
+          </span>
+          <span>${sign.name}${isMe ? ' (أنت)' : ''}${m.isHost ? ' 👑' : ''}</span>
+        `;
+        if (!isMe) {
+          chip.title = `اضغط للاتصال بـ ${sign.name}`;
+          chip.addEventListener('click', () => triggerOutgoingCall(m, sign));
+        }
+        rosterStrip.appendChild(chip);
+      });
+    }
+
+    // =========================================================================
+    // 7. PICK MIRACULOUS GRID & LOBBY CONTROLS
+    // =========================================================================
+    function buildSignsGrid() {
+      const grid = document.getElementById('signs-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      MIRACULOUS_SIGNS.forEach(sign => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'flex flex-col items-center gap-1 p-1 cursor-pointer focus:outline-none active:scale-95 transition-transform';
+        btn.innerHTML = `
+          <div class="w-16 h-16 sm:w-[70px] sm:h-[70px] rounded-full flex items-center justify-center sign-badge pointer-events-none"
+               style="background-color: ${sign.bg};">
+            ${sign.svg}
+          </div>
+          <span class="text-[11px] font-bold text-fuchsia-100/90 pointer-events-none">${sign.name}</span>
+        `;
+
+        btn.addEventListener('click', () => {
+          selectedSign = sign;
+          audioFX.playSelect();
+          fireHardwareVibrate(45);
+          applySignToBadge(document.getElementById('lobby-sign-preview'), selectedSign);
+          document.getElementById('lobby-sign-name').textContent = selectedSign.name;
+          showScreen('lobby');
+        });
+
+        grid.appendChild(btn);
+      });
+    }
+
+    document.getElementById('btn-back-pick').addEventListener('click', () => {
+      audioFX.playTick();
+      fireHardwareVibrate(25);
+      showScreen('pick');
+    });
+
+    document.getElementById('btn-create-team').addEventListener('click', () => {
+      const code = createRoomCode5();
+      enterRoom(code, true);
+    });
+
+    document.getElementById('btn-toggle-join').addEventListener('click', () => {
+      audioFX.playTick();
+      fireHardwareVibrate(25);
+      const panel = document.getElementById('join-code-panel');
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden')) {
+        document.getElementById('input-room-code').focus();
+      }
+    });
+
+    document.getElementById('btn-confirm-join').addEventListener('click', () => {
+      const val = document.getElementById('input-room-code').value.trim().toUpperCase();
+      if (val.length !== 5) {
+        fireHardwareVibrate([60, 40, 60]);
+        notify('يرجى إدخال رمز مكون من 5 أحرف');
+        return;
+      }
+      enterRoom(val, false);
+    });
+
+    document.getElementById('input-room-code').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        document.getElementById('btn-confirm-join').click();
+      }
+    });
+
+    document.getElementById('btn-copy-room').addEventListener('click', () => {
+      if (!roomCode) return;
+      const helper = document.createElement('input');
+      helper.value = roomCode;
+      document.body.appendChild(helper);
+      helper.select();
+      document.execCommand('copy');
+      document.body.removeChild(helper);
+      audioFX.playTick();
+      fireHardwareVibrate(35);
+      notify(`تم نسخ الرمز: ${roomCode}`);
+    });
+
+    document.getElementById('btn-leave-room').addEventListener('click', () => {
+      broadcastEvent({ type: 'leave', memberId: clientId });
+      teardownRoomSync();
+      clearActiveSession();
+      roomCode = '';
+      isCurrentUserHost = false;
+      botsAdded = false;
+      audioFX.playTick();
+      fireHardwareVibrate(30);
+      applySignToBadge(document.getElementById('lobby-sign-preview'), selectedSign);
+      document.getElementById('lobby-sign-name').textContent = selectedSign.name;
+      showScreen('lobby');
+    });
+
+    const ringtoneInput = document.getElementById('input-custom-ringtone');
+    const btnCustomRingtone = document.getElementById('btn-custom-ringtone');
+
+    btnCustomRingtone.addEventListener('click', () => {
+      audioFX.unlock();
+      audioFX.playTick();
+      fireHardwareVibrate(25);
+      ringtoneInput.click();
+    });
+
+    ringtoneInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      audioFX.setCustomRingtone(file);
+      btnCustomRingtone.textContent = '🎵 مخصصة';
+      btnCustomRingtone.classList.remove('bg-cyan-500/20', 'border-cyan-400/65', 'text-cyan-100');
+      btnCustomRingtone.classList.add('bg-emerald-500/25', 'border-emerald-400', 'text-emerald-200');
+      notify(`تم تعيين النغمة الخاصة: ${file.name}`);
+      ringtoneInput.value = '';
+    });
+
+    document.getElementById('btn-add-bots').addEventListener('click', () => {
+      audioFX.playSelect();
+      fireHardwareVibrate(40);
+      botsAdded = !botsAdded;
+      const humanMembers = members.filter(m => !m.isBot);
+
+      if (botsAdded) {
+        const candidates = ['cat', 'fox', 'turtle', 'bee', 'peacock', 'butterfly']
+          .filter(id => id !== selectedSign.id);
+        const bots = candidates.map((id, i) => ({
+          id: `bot-${i}`,
+          signId: id,
+          isBot: true
+        }));
+        members = [...humanMembers, ...bots];
+        notify('تمت إضافة رموز أصدقاء للتجربة في الحلقة 3D');
+      } else {
+        members = humanMembers;
+        notify('تمت إزالة الرموز التجريبية');
+      }
+      refreshRing();
+    });
+
+    document.getElementById('btn-call-all').addEventListener('click', () => {
+      const others = members.filter(m => m.id !== clientId);
+      if (others.length === 0) {
+        notify('لا يوجد أعضاء آخرون في الفريق حالياً');
+        return;
+      }
+      audioFX.playSendChime();
+      fireHardwareVibrate(70);
+      notify('تم إرسال نداء جماعي لكل أعضاء الفريق!');
+      broadcastEvent({
+        type: 'call',
+        targetId: 'ALL',
+        fromSignId: selectedSign.id
+      });
+      const firstBot = others.find(m => m.isBot);
+      if (firstBot) {
+        const botSign = getSignById(firstBot.signId);
+        setTimeout(() => showCallAlert({ kind: 'call', fromSignId: botSign.id }), 750);
+      }
+    });
+
+    // =========================================================================
+    // 8. 3D RING CAROUSEL (Drag / Swipe with Ratchet Clicks & Inertia)
+    // =========================================================================
+    let ringAngle = 0;
+    let ringVelocity = 0;
+    let draggingRing = false;
+    let pointerStartX = 0;
+    let angleAtDragStart = 0;
+    let prevPointerX = 0;
+    let prevMoveTime = 0;
+    let ringItems = [];
+
+    function refreshRing() {
+      updateHostAndRosterUI();
+      const track = document.getElementById('ring-track');
+      if (!track) return;
+      track.innerHTML = '';
+      ringItems = [];
+
+      const countEl = document.getElementById('team-count');
+      if (countEl) countEl.textContent = members.length;
+
+      const others = members.filter(m => m.id !== clientId);
+
+      if (others.length === 0) {
+        const emptyHint = document.createElement('div');
+        emptyHint.className = 'absolute top-2 px-3.5 py-1.5 rounded-full bg-fuchsia-950/90 border border-fuchsia-400/50 text-[11px] text-fuchsia-200 pointer-events-none';
+        emptyHint.textContent = 'شارك الرمز أو اضغط "+ بوتات" لتجربة الحلقة';
+        track.appendChild(emptyHint);
+        return;
+      }
+
+      others.forEach((member, idx) => {
+        const sign = getSignById(member.signId);
+        const baseDeg = (360 / others.length) * idx;
+
+        const node = document.createElement('div');
+        node.className = 'ring-sign-node absolute w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full flex items-center justify-center sign-badge cursor-pointer';
+        node.style.backgroundColor = sign.bg;
+        node.innerHTML = `
+          ${sign.svg}
+          <span class="absolute -bottom-5 px-2 py-0.5 rounded-full bg-black/85 border border-fuchsia-400/50 text-[10px] font-bold text-white whitespace-nowrap pointer-events-none">
+            ${sign.name}${member.isHost ? ' 👑' : ''}
+          </span>
+        `;
+
+        bindSignTapAndHold(node, member, sign);
+        track.appendChild(node);
+        ringItems.push({ el: node, baseDeg });
+      });
+
+      renderRingPositions();
+    }
+
+    function renderRingPositions() {
+      const stage = document.getElementById('ring-stage');
+      if (!stage) return;
+      const stageW = stage.offsetWidth || 350;
+      const radiusX = stageW * 0.36;
+      const radiusZ = 140;
+      const tiltY = 48;
+
+      ringItems.forEach(item => {
+        const deg = item.baseDeg + ringAngle;
+        const rad = (deg * Math.PI) / 180;
+
+        const x = Math.sin(rad) * radiusX;
+        const z = Math.cos(rad) * radiusZ;
+        const y = Math.cos(rad) * tiltY;
+
+        const frontFactor = (Math.cos(rad) + 1) / 2;
+        const scale = 0.58 + frontFactor * 0.56;
+        const opacity = 0.48 + frontFactor * 0.52;
+        const zIndex = Math.round(frontFactor * 100) + 15;
+
+        item.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) scale(${scale.toFixed(3)})`;
+        item.el.style.opacity = opacity.toFixed(2);
+        item.el.style.zIndex = zIndex;
+        item.el.style.boxShadow = frontFactor > 0.92
+          ? '0 0 26px rgba(34, 211, 238, 0.9), inset 0 0 12px rgba(255,255,255,0.4)'
+          : '0 0 14px rgba(217, 70, 239, 0.45), inset 0 0 8px rgba(255,255,255,0.2)';
+      });
+    }
+
+    function ringLoop() {
+      if (!draggingRing && Math.abs(ringVelocity) > 0.06) {
+        const beforeStep = Math.floor(ringAngle / 22);
+        ringAngle += ringVelocity;
+        ringVelocity *= 0.93;
+        const afterStep = Math.floor(ringAngle / 22);
+        if (beforeStep !== afterStep) audioFX.playTick();
+        renderRingPositions();
+      }
+      requestAnimationFrame(ringLoop);
+    }
+    requestAnimationFrame(ringLoop);
+
+    const ringStage = document.getElementById('ring-stage');
+
+    ringStage.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.ring-sign-node')) return;
+      draggingRing = true;
+      ringVelocity = 0;
+      pointerStartX = e.clientX;
+      angleAtDragStart = ringAngle;
+      prevPointerX = e.clientX;
+      prevMoveTime = performance.now();
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!draggingRing) return;
+      const now = performance.now();
+      const beforeStep = Math.floor(ringAngle / 22);
+      ringAngle = angleAtDragStart + (e.clientX - pointerStartX) * 0.58;
+      const afterStep = Math.floor(ringAngle / 22);
+      if (beforeStep !== afterStep) audioFX.playTick();
+
+      const dt = Math.max(1, now - prevMoveTime);
+      ringVelocity = ((e.clientX - prevPointerX) / dt) * 9;
+      prevPointerX = e.clientX;
+      prevMoveTime = now;
+
+      renderRingPositions();
+    });
+
+    window.addEventListener('pointerup', () => {
+      draggingRing = false;
+    });
+
+    window.addEventListener('resize', () => {
+      if (screenMap.ring && screenMap.ring.classList.contains('active')) {
+        renderRingPositions();
+      }
+    });
+
+    // =========================================================================
+    // 9. QUICK TAP (5s Call Alert) & HOLD-TO-RECORD VOICE MESSAGE
+    // =========================================================================
+    let recorder = null;
+    let recordedChunks = [];
+    let recordingActive = false;
+    let holdTimeout = null;
+
+    function bindSignTapAndHold(el, member, sign) {
+      let downTime = 0;
+      let startX = 0;
+      let startY = 0;
+      let draggedAway = false;
+
+      el.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        downTime = Date.now();
+        startX = e.clientX;
+        startY = e.clientY;
+        draggedAway = false;
+        ringVelocity = 0;
+
+        holdTimeout = setTimeout(() => {
+          if (!draggedAway) {
+            beginVoiceHold(member, sign, el);
+          }
+        }, 320);
+      });
+
+      el.addEventListener('pointermove', (e) => {
+        if (!downTime) return;
+        const dist = Math.hypot(e.clientX - startX, e.clientY - startY);
+        if (dist > 12 && !recordingActive) {
+          draggedAway = true;
+          clearTimeout(holdTimeout);
+          draggingRing = true;
+          pointerStartX = e.clientX;
+          angleAtDragStart = ringAngle;
+          prevPointerX = e.clientX;
+          prevMoveTime = performance.now();
+        }
+      });
+
+      const onPointerUpOrCancel = () => {
+        if (!downTime) return;
+        clearTimeout(holdTimeout);
+        const heldMs = Date.now() - downTime;
+        downTime = 0;
+
+        if (recordingActive) {
+          finishVoiceHold(member, sign, el);
+        } else if (!draggedAway && heldMs < 320) {
+          triggerOutgoingCall(member, sign);
+        }
+      };
+
+      el.addEventListener('pointerup', onPointerUpOrCancel);
+      el.addEventListener('pointercancel', onPointerUpOrCancel);
+    }
+
+    function triggerOutgoingCall(member, sign) {
+      audioFX.playSendChime();
+      fireHardwareVibrate(55);
+      notify(`تم إرسال إشارة نداء إلى ${sign.name}`);
+
+      if (member.isBot) {
+        setTimeout(() => {
+          showCallAlert({ kind: 'call', fromSignId: sign.id });
+        }, 750);
+      } else {
+        broadcastEvent({
+          type: 'call',
+          targetId: member.id,
+          fromSignId: selectedSign.id
+        });
+      }
+    }
+
+    async function beginVoiceHold(member, sign, el) {
+      recordingActive = true;
+      fireHardwareVibrate(45);
+      el.classList.add('ring-4', 'ring-rose-500', 'scale-110');
+
+      document.getElementById('status-dot').className = 'w-3.5 h-3.5 rounded-full bg-rose-500 animate-ping shrink-0';
+      document.getElementById('status-title').textContent = `جاري تسجيل رسالة صوتية إلى ${sign.name}...`;
+      document.getElementById('status-sub').textContent = 'أفلت إصبعك لإرسال الرسالة تلقائياً';
+
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+          recorder = null;
+          return;
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recordedChunks = [];
+        recorder = new MediaRecorder(stream);
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+        };
+        recorder.start();
+      } catch (_) {
+        recorder = null;
+      }
+    }
+
+    function finishVoiceHold(member, sign, el) {
+      recordingActive = false;
+      el.classList.remove('ring-4', 'ring-rose-500', 'scale-110');
+
+      document.getElementById('status-dot').className = 'w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] shrink-0';
+      document.getElementById('status-title').textContent = 'جهاز النداء جاهز';
+      document.getElementById('status-sub').innerHTML = `أعضاء الفريق المتصلون: <span id="team-count">${members.length}</span>`;
+
+      if (!recorder) {
+        audioFX.playSendChime();
+        notify(`تم إرسال رسالة صوتية إلى ${sign.name}`);
+        if (member.isBot) {
+          setTimeout(() => showCallAlert({ kind: 'call', fromSignId: sign.id }), 750);
+        }
+        return;
+      }
+
+      const currentRec = recorder;
+      recorder = null;
+
+      currentRec.onstop = () => {
+        try {
+          currentRec.stream.getTracks().forEach(t => t.stop());
+        } catch (_) {}
+
+        if (recordedChunks.length === 0) return;
+
+        const blob = new Blob(recordedChunks, { type: 'audio/webm' });
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const base64Audio = reader.result;
+          audioFX.playSendChime();
+          notify(`تم إرسال الرسالة الصوتية إلى ${sign.name}`);
+
+          if (member.isBot) {
+            setTimeout(() => {
+              showCallAlert({
+                kind: 'voice',
+                fromSignId: sign.id,
+                audioBase64: base64Audio
+              });
+            }, 700);
+          } else {
+            broadcastEvent({
+              type: 'voice',
+              targetId: member.id,
+              fromSignId: selectedSign.id,
+              audioBase64: base64Audio
+            });
+          }
+        };
+        reader.readAsDataURL(blob);
+      };
+
+      if (currentRec.state !== 'inactive') {
+        try { currentRec.stop(); } catch (_) {}
+      }
+    }
+
+    // =========================================================================
+    // 10. 5-SECOND INCOMING CALL / VOICE OVERLAY (Always-On Hardware Vibration)
+    // =========================================================================
+    let modalCountdown = null;
+
+    function showCallAlert(data) {
+      const callerSign = getSignById(data.fromSignId);
+      const modal = document.getElementById('call-modal');
+      const badge = document.getElementById('caller-sign-badge');
+      const tag = document.getElementById('call-tag');
+      const title = document.getElementById('caller-title');
+      const desc = document.getElementById('caller-desc');
+      const progress = document.getElementById('call-progress');
+
+      applySignToBadge(badge, callerSign);
+      title.textContent = `نداء من ${callerSign.name}`;
+
+      if (data.kind === 'voice' && data.audioBase64) {
+        tag.textContent = 'INCOMING VOICE MESSAGE';
+        desc.innerHTML = `الهاتف يهتز • رسالة صوتية... (<span id="call-seconds">5</span> ثوانٍ)`;
+        startStrongRingingVibration(true);
+        try {
+          const voicePlayer = new Audio(data.audioBase64);
+          voicePlayer.play().catch(() => {});
+        } catch (_) {}
+      } else {
+        tag.textContent = 'INCOMING MIRACULOUS CALL';
+        desc.innerHTML = `الهاتف يهتز... (<span id="call-seconds">5</span> ثوانٍ)`;
+        startStrongRingingVibration(false);
+        audioFX.playCallRing();
+      }
+
+      modal.style.setProperty('display', 'flex', 'important');
+      modal.classList.remove('hidden');
+
+      clearInterval(modalCountdown);
+      let left = 5.0;
+      const totalLen = 283;
+      progress.style.strokeDashoffset = '0';
+
+      modalCountdown = setInterval(() => {
+        left -= 0.1;
+        const secEl = document.getElementById('call-seconds');
+        if (secEl) secEl.textContent = Math.max(1, Math.ceil(left));
+
+        const offset = totalLen * (1 - Math.max(0, left) / 5);
+        progress.style.strokeDashoffset = offset.toString();
+
+        if (left <= 0) {
+          hideCallAlert();
+        }
+      }, 100);
+    }
+
+    function hideCallAlert() {
+      clearInterval(modalCountdown);
+      stopStrongRingingVibration();
+      audioFX.stopRing();
+
+      const modal = document.getElementById('call-modal');
+      modal.classList.add('hidden');
+      modal.style.setProperty('display', 'none', 'important');
+    }
+
+    document.getElementById('btn-close-call').addEventListener('click', hideCallAlert);
+
+    // =========================================================================
+    // 11. INITIALIZE SIGNS GRID & RESTORE ACTIVE ROOM SESSION IF ANY
+    // =========================================================================
+    buildSignsGrid();
+    if (window.__restoreSavedSessionIfAny && window.__restoreSavedSessionIfAny()) {
+      const splash = document.getElementById('screen-splash');
+      if (splash) {
+        splash.classList.add('dismissed');
+        splash.style.setProperty('display', 'none', 'important');
+      }
+    } else {
+      setTimeout(() => {
+        if (window.__dismissSplashNow) window.__dismissSplashNow();
+      }, 2000);
+    }
+  </script>
+</body>
+</html>
